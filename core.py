@@ -193,21 +193,6 @@ def escape_untrusted_text(text):
     return sanitize_untrusted_text(text).replace("<", "&lt;").replace(">", "&gt;")
 
 
-def wrap_untrusted_input(text, source="rss"):
-    """Güvenilmeyen dış veriyi [UNTRUSTED_DATA] zarfına alır ve komut enjeksiyonu taraması yapar."""
-    raw = str(text or "")
-    flagged = detect_prompt_injection(raw)
-    clean = sanitize_untrusted_text(raw)
-    src_attr = re.sub(r"[^a-zA-Z0-9_.:-]", "_", str(source or "rss"))[:40]
-    bayrak = "true" if flagged else "false"
-    zarf = "[UNTRUSTED_DATA source=" + src_attr + " injection_flagged=" + bayrak + "]\n" + clean + "\n[/UNTRUSTED_DATA]"
-    return {
-        "wrapped": zarf,
-        "clean": clean,
-        "injection_flagged": flagged,
-    }
-
-
 def wrap_untrusted_data(text, source="external"):
     """Güvenilmeyen dış/kullanıcı metnini kaçırılmış <untrusted_data> bloğuna sarar ve enjeksiyon bayrağını döner."""
     raw = str(text or "")
@@ -258,15 +243,10 @@ def verify_number_traceability(output_numbers, items, texts=None):
     }
 
 
-def resolve_thinking_level(step="write", model=""):
-    """Adım türüne göre Gemini 4 düşünme seviyesini (LOW/MEDIUM/HIGH/XHIGH) belirler."""
-    s = str(step or "write").lower()
-    if s in ("fast", "sort", "classify", "translate", "route"):
+def resolve_thinking_level(step="write"):
+    """Adım türüne göre Gemini 4 düşünme seviyesini belirler: fast → LOW, write → HIGH."""
+    if str(step or "write").lower() == "fast":
         return "LOW"
-    if s in ("extract", "parse", "summarize"):
-        return "MEDIUM"
-    if s in ("audit", "verify", "critic"):
-        return "XHIGH"
     return "HIGH"
 
 
@@ -275,7 +255,7 @@ def build_gemini_generation_config(model, max_tokens, step="write"):
     cfg = {"maxOutputTokens": max_tokens * 2, "responseMimeType": "application/json"}
     m = str(model or "").lower()
     if m.startswith("gemini-4"):
-        cfg["thinkingConfig"] = {"thinkingLevel": resolve_thinking_level(step, m)}
+        cfg["thinkingConfig"] = {"thinkingLevel": resolve_thinking_level(step)}
     return cfg
 
 
@@ -434,7 +414,6 @@ RETRY_DELAYS = (0, 3, 8)
 TRANSIENT = {429, 500, 502, 503, 504}
 QUOTA_CODES = {402, 429}
 COOLDOWN_CODES = QUOTA_CODES | {404}
-QUOTA_OR_TRANSIENT = TRANSIENT | QUOTA_CODES
 FAILOVER_STATUSES = {401, 402, 403, 404, 429, 500, 502, 503, 504}
 FALLBACK_MODEL = (os.getenv("LLM_FALLBACK_MODEL") or os.getenv("GEMINI_FALLBACK_MODEL") or "").strip()
 FALLBACK_PROVIDER = (os.getenv("FALLBACK_PROVIDER") or os.getenv("LLM_FALLBACK_PROVIDER") or "").strip().lower()
@@ -1033,7 +1012,7 @@ async def _load_news(query, window=""):
     queries, problem = await translate(query)
     if problem:
         raise NewsError(problem["why"] or "Bu bir haber konusu gibi görünmüyor; biraz daha somut yaz.", 422, problem["ideas"])
-    groups = await asyncio.gather(*(fetch_rss(q, l, window) for l, q in queries.items()))  # 7 dil paralel
+    groups = await asyncio.gather(*(fetch_rss(q, l, window) for l, q in queries.items()))
     seen, items = set(), []
     for it in (i for g in groups for i in g):
         k = (it["source"], re.sub(r"\W+", "", it["title"].lower())[:60])  # aynı kaynak+başlık tekrarı elenir;

@@ -31,7 +31,7 @@ import dpapi_vault  # noqa: E402
 
 DPAPI_PREFIX = dpapi_vault.DPAPI_PREFIX
 
-# Aligned with `app._DPAPI_SECRET_ENV_NAMES` and `core._SECRET_ENV_NAMES`.
+# Aligned with `core._SECRET_ENV_NAMES`, plus SHARPEYE_API_KEY.
 SECRET_ENV_KEYS: tuple[str, ...] = (
     "SHARPEYE_API_KEY",
     "GEMINI_API_KEY",

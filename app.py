@@ -161,15 +161,6 @@ class AuthFailureRateLimiter:
 limiter = core.RateLimiter(limit=12, window=60)
 auth_failure_limiter = AuthFailureRateLimiter(max_failures=5, window_seconds=60.0, max_tracked_ips=4096)
 
-_DPAPI_SECRET_ENV_NAMES = (
-    "SHARPEYE_API_KEY",
-    "GEMINI_API_KEY",
-    "XAI_API_KEY",
-    "GROK_API_KEY",
-    "ANTHROPIC_API_KEY",
-    "OPENAI_API_KEY",
-)
-
 
 class Query(BaseModel):
     query: str = Field(min_length=3, max_length=200)
@@ -239,18 +230,6 @@ def client_ip(request: Request):
 
 def win(body: Query):
     return body.window if body.window in core.WINDOWS else core.DEFAULT_WINDOW
-
-
-def unseal_dpapi_env_secrets(env_names=_DPAPI_SECRET_ENV_NAMES, env=None, runner=None) -> int:
-    """Unseal any `dpapi:v1:` secrets in `env` in-place; returns count unsealed."""
-    target = os.environ if env is None else env
-    unsealed_count = 0
-    for name in env_names:
-        raw = (target.get(name) or "").strip()
-        if dpapi_vault.is_dpapi_secret(raw):
-            target[name] = dpapi_vault.unseal_secret(raw, runner=runner)
-            unsealed_count += 1
-    return unsealed_count
 
 
 def get_configured_api_key(env=None, runner=None) -> str:
