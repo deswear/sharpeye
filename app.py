@@ -241,18 +241,6 @@ def win(body: Query):
     return body.window if body.window in core.WINDOWS else core.DEFAULT_WINDOW
 
 
-def unseal_dpapi_env_secrets(env_names=_DPAPI_SECRET_ENV_NAMES, env=None, runner=None) -> int:
-    """Unseal any `dpapi:v1:` secrets in `env` in-place; returns count unsealed."""
-    target = os.environ if env is None else env
-    unsealed_count = 0
-    for name in env_names:
-        raw = (target.get(name) or "").strip()
-        if dpapi_vault.is_dpapi_secret(raw):
-            target[name] = dpapi_vault.unseal_secret(raw, runner=runner)
-            unsealed_count += 1
-    return unsealed_count
-
-
 def get_configured_api_key(env=None, runner=None) -> str:
     """Return optional SHARPEYE_API_KEY (unsealing `dpapi:v1:` if sealed), or '' when disabled."""
     return dpapi_vault.load_secret("SHARPEYE_API_KEY", default="", env=env, runner=runner)
