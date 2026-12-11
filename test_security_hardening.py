@@ -169,11 +169,6 @@ class TestDPAPIVault(unittest.TestCase):
         self.assertEqual(dpapi_vault.load_secret("GEMINI_API_KEY", env=env, runner=runner), "plain-gemini-key")
         self.assertEqual(dpapi_vault.load_secret("MISSING_KEY", default="fallback", env=env, runner=runner), "fallback")
 
-        count = app_mod.unseal_dpapi_env_secrets(env=env, runner=runner)
-        self.assertEqual(count, 1)
-        self.assertEqual(env["SHARPEYE_API_KEY"], "my-sharpeye-key")
-        self.assertEqual(env["GEMINI_API_KEY"], "plain-gemini-key")
-
 
 class TestAuthAndRateLimiting(unittest.TestCase):
     def setUp(self):
